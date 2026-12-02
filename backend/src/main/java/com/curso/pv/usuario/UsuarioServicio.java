@@ -94,10 +94,9 @@ public class UsuarioServicio {
         }
         usuario.setPassword(nuevaPassword);
         repositorio.save(usuario);
-        // VULNERABILIDAD: la nueva contrasena queda escrita en el log y en la tabla de auditoria
+        // V-02 (corregida): la auditoria registra el cambio, no la contrasena
         Map<String, Object> detalle = new HashMap<>();
         detalle.put("id", id);
-        detalle.put("password", nuevaPassword);
         auditoria.registrar(usuarioActual.id(), usuarioActual.username(), "CAMBIAR_PASSWORD", "USUARIO", id, detalle);
     }
 }
