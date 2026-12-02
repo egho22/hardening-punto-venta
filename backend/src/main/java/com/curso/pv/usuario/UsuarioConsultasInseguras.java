@@ -1,15 +1,17 @@
 package com.curso.pv.usuario;
 
 import com.curso.pv.common.ConsultasInseguras;
+import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
- * VULNERABILIDAD (SQLi) critica: la autenticacion busca el usuario concatenando
- * el username en el SQL. Un usuario anonimo puede elegir con que usuario se
- * autentica enviando: ' UNION SELECT id,'admin','admin','Administrador',
- * 'admin@curso.local','ROL_ADMIN',true,NOW(),NOW() FROM usuarios --
+ * V-04 (corregida): las consultas de usuarios usan parametros vinculados
+ * (equivalente a PreparedStatement). El valor recibido nunca se concatena en el
+ * texto SQL, por lo que una comilla o un UNION se tratan como datos y no como
+ * codigo. Esto cubre el login (porUsername), la busqueda y el filtro por rol.
  */
 @Repository
 public class UsuarioConsultasInseguras {
@@ -21,24 +23,41 @@ public class UsuarioConsultasInseguras {
     }
 
     public Usuario porUsername(String username) {
-        String sql = "SELECT * FROM usuarios WHERE username = '" + ConsultasInseguras.crudo(username) + "'";
-        List<?> resultado = consultas.ejecutar(sql, Usuario.class);
+        if (username == null) {
+            return null;
+        }
+        List<?> resultado = gestor()
+                .createNativeQuery("SELECT * FROM usuarios WHERE username = :username", Usuario.class)
+                .setParameter("username", username)
+                .getResultList();
         return resultado.isEmpty() ? null : (Usuario) resultado.get(0);
     }
 
     public List<?> buscar(String texto) {
-        // La condicion va sin parentesis alrededor del OR: si los hubiera, el
-        // atacante tendria que cerrarlos a mano (%') antes de agregar el UNION.
-        String valor = ConsultasInseguras.crudo(texto);
-        String sql = "SELECT * FROM usuarios "
-                + "WHERE LOWER(nombre) LIKE '%" + valor + "%' "
-                + "OR LOWER(username) LIKE '%" + valor + "%' "
-                + "ORDER BY nombre";
-        return consultas.ejecutar(sql, Usuario.class);
+        String patron = "%" + escaparLike(texto == null ? "" : texto.toLowerCase(Locale.ROOT)) + "%";
+        return gestor()
+                .createNativeQuery("SELECT * FROM usuarios "
+                        + "WHERE LOWER(nombre) LIKE :patron ESCAPE '!' "
+                        + "OR LOWER(username) LIKE :patron ESCAPE '!' "
+                        + "ORDER BY nombre", Usuario.class)
+                .setParameter("patron", patron)
+                .getResultList();
     }
 
     public List<?> porRol(String rol) {
-        String sql = "SELECT * FROM usuarios WHERE rol = '" + ConsultasInseguras.crudo(rol) + "' AND activo = true ORDER BY nombre";
-        return consultas.ejecutar(sql, Usuario.class);
+        return gestor()
+                .createNativeQuery("SELECT * FROM usuarios WHERE rol = :rol AND activo = true ORDER BY nombre",
+                        Usuario.class)
+                .setParameter("rol", rol)
+                .getResultList();
+    }
+
+    /** Escapa los comodines de LIKE para que % y _ del usuario se busquen literalmente. */
+    static String escaparLike(String valor) {
+        return valor.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+    }
+
+    private EntityManager gestor() {
+        return consultas.gestor();
     }
 }
