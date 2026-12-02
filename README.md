@@ -1,3 +1,36 @@
+# hardening-punto-venta
+
+Proyecto final de **Ciberseguridad Aplicada** (Ingeniería en Software, ITSON).
+Equipo: Héctor Javier Alonso Zaragoza (252039) y Alejandro Rodríguez Lugo (251622).
+
+Partimos del punto de venta vulnerable auditado en la UC2 y lo llevamos a un
+repositorio con **control de versiones seguro** y un **pipeline de CI/CD seguro**.
+
+## Vulnerabilidades corregidas (una rama y un PR por cada una)
+
+| ID | Vulnerabilidad | CWE | OWASP 2021 | Rama |
+|---|---|---|---|---|
+| V-01 | Contraseña transmitida en la URL | CWE-598 | A04 | `fix/V-01-password-en-url` |
+| V-02 | Datos sensibles en logs, auditoría y consola | CWE-532 | A09 | `fix/V-02-logging-datos-sensibles` |
+| V-03 | Broken Access Control | CWE-862 | A01 | `fix/V-03-broken-access-control` |
+| V-04 | Inyección SQL en login y búsqueda de usuarios | CWE-89 | A03 | `fix/V-04-sql-injection` |
+| V-05 | Stack trace y detalles internos en errores | CWE-209 | A05 | `fix/V-05-stack-trace-expuesto` |
+
+## Seguridad del repositorio y del pipeline
+
+- `main` protegida: PR obligatorio, 1 aprobación, checks de CI y CodeQL obligatorios, sin force push ni borrado.
+- `.github/workflows/codeql.yml`: SAST con CodeQL (Java y JavaScript) en cada PR, push a main y cada lunes.
+- `.github/workflows/ci.yml`: build y pruebas del backend (Maven), build del frontend con `npm ci` y `npm audit`.
+- `.github/workflows/deploy.yml`: staging y producción como *environments*; producción requiere aprobación manual; rollback con *Run workflow* indicando el SHA anterior.
+- Dependabot (Maven, npm y Actions), secret scanning, push protection, `CODEOWNERS` y `SECURITY.md`.
+- Ningún secreto nuevo en el código: los del pipeline viven en GitHub Secrets.
+
+> El código de la aplicación es un proyecto **intencionalmente vulnerable** del curso.
+> Solo se corrigieron V-01 a V-05; el resto de vulnerabilidades sigue presente a propósito
+> (ver "Riesgos residuales" en el informe).
+
+---
+
 # punto-venta-no-seguro
 Proyecto de un punto de venta para el curso de cyberseguridad aplicada que tiene todas las vulnerabilidades típicas de una aplicación web. Esta dividido en backend desarrollado con SpringBoot 4.1.0 + Java 21. El frontend con React 19 + Vite 6. La base de datos es MySQL 8.4 y se implementa mediante Docker y Docker compose
 
