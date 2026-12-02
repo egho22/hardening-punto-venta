@@ -1,0 +1,103 @@
+# Despliegue seguro: build reproducible -> staging -> producción con aprobación manual.
+# El despliegue es simulado (no hay servidor real del curso), pero el flujo,
+# los entornos protegidos y el uso de secretos son los de un pipeline real.
+name: Deploy
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit, tag o rama a desplegar (rollback: indicar el SHA de la versión anterior)"
+        required: false
+        default: "main"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false   # nunca interrumpir un despliegue a medias
+
+jobs:
+  build:
+    name: Build de artefactos
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Backend jar
+        working-directory: backend
+        run: mvn -B -DskipTests package
+
+      - name: Frontend build
+        working-directory: frontend
+        run: npm ci && npm run build
+
+      - id: meta
+        run: echo "version=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pos-${{ steps.meta.outputs.version }}
+          path: |
+            backend/target/punto-venta-backend.jar
+            frontend/dist/
+          retention-days: 30
+
+  deploy-staging:
+    name: Deploy a staging
+    needs: build
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pos-${{ needs.build.outputs.version }}
+      - name: Desplegar (simulado)
+        env:
+          # Los secretos vienen de GitHub Secrets del entorno; GitHub los enmascara en los logs.
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          PASARELA_API_KEY: ${{ secrets.PASARELA_API_KEY }}
+        run: |
+          test -n "$DB_PASSWORD" && echo "DB_PASSWORD configurado" || echo "::warning::DB_PASSWORD no configurado"
+          ls -R . | head -20
+          echo "Versión ${{ needs.build.outputs.version }} desplegada en STAGING"
+      - name: Smoke test (simulado)
+        run: echo "GET /api/salud -> 200"
+
+  deploy-production:
+    name: Deploy a producción (requiere aprobación)
+    needs: [ build, deploy-staging ]
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pos-${{ needs.build.outputs.version }}
+      - name: Desplegar (simulado)
+        env:
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          PASARELA_API_KEY: ${{ secrets.PASARELA_API_KEY }}
+        run: |
+          test -n "$DB_PASSWORD" && echo "DB_PASSWORD configurado" || echo "::warning::DB_PASSWORD no configurado"
+          echo "Versión ${{ needs.build.outputs.version }} desplegada en PRODUCCIÓN"
+          echo "Rollback: Actions > Deploy > Run workflow con el SHA de la versión anterior"
