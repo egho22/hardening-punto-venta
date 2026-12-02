@@ -1,5 +1,8 @@
 package com.curso.pv.usuario;
 
+import com.curso.pv.security.UsuarioActual;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -11,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/usuarios")
@@ -19,9 +23,11 @@ import java.util.List;
 public class UsuarioControlador {
 
     private final UsuarioServicio servicio;
+    private final UsuarioActual usuarioActual;
 
-    public UsuarioControlador(UsuarioServicio servicio) {
+    public UsuarioControlador(UsuarioServicio servicio, UsuarioActual usuarioActual) {
         this.servicio = servicio;
+        this.usuarioActual = usuarioActual;
     }
 
     @GetMapping
@@ -56,9 +62,23 @@ public class UsuarioControlador {
         servicio.eliminar(id);
     }
 
+    /**
+     * V-01 (corregida): la nueva contrasena se recibe en el cuerpo JSON
+     * {"password":"..."} y nunca en la URL, para que no quede en los access logs,
+     * el historial del navegador ni la cabecera Referer.
+     */
     @PostMapping("/{id}/password")
-    public void cambiarPassword(@PathVariable Long id, @RequestParam String password) {
-        // VULNERABILIDAD: la contrasena viaja por la URL y queda en los access logs
+    public ResponseEntity<Void> cambiarPassword(@PathVariable Long id,
+                                                @RequestBody(required = false) Map<String, String> cuerpo) {
+        String password = cuerpo != null ? cuerpo.get("password") : null;
+        if (password == null || password.isBlank()) {
+            return ResponseEntity.badRequest().build();
+        }
+        // Solo el propio usuario o un ADMIN pueden cambiar la contrasena
+        if (!usuarioActual.esAdmin() && !id.equals(usuarioActual.id())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         servicio.cambiarPassword(id, password);
+        return ResponseEntity.noContent().build();
     }
 }
