@@ -160,16 +160,8 @@ private final VentaRepositorio ventas;
             } catch (NumberFormatException ignored) {
             }
         }
-        Object usuarioId = datos.get("usuarioId");
-        if (usuarioId != null) {
-            try {
-                venta.setUsuarioId(Long.valueOf(usuarioId.toString()));
-            } catch (NumberFormatException ignored) {
-            }
-        }
-        if (venta.getUsuarioId() == null) {
-            venta.setUsuarioId(usuarioActual.id());
-        }
+        // V-03 (corregida): el vendedor de la venta es siempre el usuario de la sesion
+        venta.setUsuarioId(usuarioActual.id());
         venta.setObservaciones((String) datos.get("observaciones"));
 
         BigDecimal subtotal = BigDecimal.ZERO;
@@ -256,7 +248,19 @@ private final VentaRepositorio ventas;
 
     @Transactional(readOnly = true)
     public List<Venta> listar() {
-        return ventas.findAll();
+        // V-03 (corregida): un VENDEDOR solo ve sus propias ventas
+        if (usuarioActual.esAdmin()) {
+            return ventas.findAll();
+        }
+        return ventas.findByUsuarioId(usuarioActual.id());
+    }
+
+    /** V-03: comprueba si el usuario de la sesion puede ver la venta indicada. */
+    @Transactional(readOnly = true)
+    public boolean puedeVer(Long ventaId) {
+        return ventas.findById(ventaId)
+                .map(venta -> usuarioActual.puedeAcceder(venta.getUsuarioId()))
+                .orElse(true);
     }
 
     // VULNERABILIDAD (SQLi + BAC): cualquiera puede consultar cualquier venta por id
