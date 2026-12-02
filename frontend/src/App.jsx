@@ -57,8 +57,9 @@ function App() {
               <Route path="/pagos" element={<Pagos />} />
               <Route path="/facturas" element={<Facturas />} />
               <Route path="/facturas/:id" element={<FacturaDetalle />} />
-              <Route path="/reportes" element={<Reportes />} />
-              <Route path="/diagnostico" element={<Diagnostico />} />
+              {/* V-03: el guard del frontend es solo usabilidad; la API valida el rol */}
+              <Route path="/reportes" element={<RutaProtegida soloAdmin><Reportes /></RutaProtegida>} />
+              <Route path="/diagnostico" element={<RutaProtegida soloAdmin><Diagnostico /></RutaProtegida>} />
               <Route
                 path="/usuarios"
                 element={

@@ -33,7 +33,8 @@ public class AuthServicio {
 
         String username = datos.get("username");
         String password = datos.get("password");
-        String rol = datos.getOrDefault("rol", "VENDEDOR");
+        // V-03 (corregida): el rol lo fija el servidor; el autorregistro siempre crea VENDEDOR
+        String rol = "VENDEDOR";
 
         if (username == null || username.isBlank() || password == null || password.isBlank()) {
             respuesta.put("error", "Faltan datos de registro");
@@ -53,7 +54,6 @@ public class AuthServicio {
         usuario.setPassword(password);
         usuario.setNombre(datos.getOrDefault("nombre", username));
         usuario.setEmail(datos.get("email"));
-        // VULNERABILIDAD (escalada de privilegios): el rol lo decide el cliente
         usuario.setRol(rol);
         usuario.setActivo(true);
 
