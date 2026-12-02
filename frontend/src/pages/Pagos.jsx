@@ -27,8 +27,7 @@ export default function Pagos() {
     setError(null)
     try {
       // VULNERABILIDAD: los datos de la tarjeta viajan completos al backend
-      // y se guardan sin cifrar; ademas se imprimen en la consola del navegador
-      console.log('Datos de tarjeta enviados:', form)
+      // y se guardan sin cifrar (V-02: ya no se imprimen en la consola)
       const { data } = await cliente.post('/pagos/procesar', form)
       setRespuesta(data)
       cargar()

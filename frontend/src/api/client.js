@@ -8,20 +8,12 @@ const cliente = axios.create({
   timeout: 15000,
 })
 
-// VULNERABILIDAD: se escribe la peticion completa en la consola del navegador,
-// incluyendo contrasenas y datos de tarjeta
-cliente.interceptors.request.use((config) => {
-  console.log('[Peticion]', config.method?.toUpperCase(), config.url, config.data)
-  return config
-})
-
+// V-02 (corregida): no se imprimen cuerpos de peticiones ni respuestas en la
+// consola; ante un error solo se registran metodo, URL y codigo HTTP.
 cliente.interceptors.response.use(
-  (respuesta) => {
-    console.log('[Respuesta]', respuesta.config.url, respuesta.data)
-    return respuesta
-  },
+  (respuesta) => respuesta,
   (error) => {
-    console.error('[Error]', error.config?.url, error.response?.data)
+    console.error('[Error]', error.config?.method?.toUpperCase(), error.config?.url, error.response?.status)
     return Promise.reject(error)
   },
 )

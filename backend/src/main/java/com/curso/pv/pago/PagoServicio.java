@@ -58,9 +58,8 @@ public class PagoServicio {
         String cvv = (String) datos.get("cvv");
         String vencimiento = (String) datos.get("fechaVencimiento");
 
-        // VULNERABILIDAD: datos de tarjeta escritos en el log del contenedor
-        log.info("Procesando pago con la pasarela apiKey={} apiSecret={} tarjeta={} cvv={} titular={}",
-                apiKey, apiSecret, numeroTarjeta, cvv, titular);
+        // V-02 (corregida): sin claves de la pasarela ni datos de tarjeta en el log
+        log.info("Procesando pago ventaId={} metodo={}", ventaId, metodo);
 
         // VULNERABILIDAD: no se valida que la venta exista ni que el monto coincida
         BigDecimal monto = datos.get("monto") != null

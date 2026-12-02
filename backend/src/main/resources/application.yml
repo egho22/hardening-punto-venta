@@ -31,8 +31,8 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
-    format-sql: true
+    show-sql: false   # V-02: no volcar SQL (con valores) al log
+    format-sql: false
     open-in-view: true
     properties:
       hibernate:
@@ -74,7 +74,7 @@ management:
 logging:
   level:
     root: INFO
-    com.curso.pv: DEBUG
-    org.hibernate.SQL: DEBUG
+    com.curso.pv: INFO        # V-02: sin DEBUG en produccion
+    org.hibernate.SQL: WARN
   file:
     name: /app/logs/punto-venta.log
