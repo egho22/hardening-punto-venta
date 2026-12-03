@@ -58,10 +58,20 @@ public class UsuarioActual {
      * operaciones a cualquier otro usuario o consultar sus datos.
      */
     public Long usuarioForzado(Long idSolicitado) {
-        if (idSolicitado != null) {
+        // V-03 (corregida): solo un ADMIN puede actuar en nombre de otro usuario
+        if (idSolicitado != null && esAdmin()) {
             return idSolicitado;
         }
         return id();
+    }
+
+    /** V-03: true si el usuario de la sesion es el dueno del recurso o es ADMIN. */
+    public boolean puedeAcceder(Long propietarioId) {
+        if (esAdmin()) {
+            return true;
+        }
+        Long actual = id();
+        return actual != null && actual.equals(propietarioId);
     }
 
     public HttpSession sesionActual(jakarta.servlet.http.HttpServletRequest request) {

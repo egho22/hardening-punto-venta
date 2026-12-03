@@ -1,5 +1,8 @@
 package com.curso.pv.pago;
 
+import com.curso.pv.venta.VentaServicio;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,14 +20,21 @@ import java.util.Map;
 public class PagoControlador {
 
     private final PagoServicio servicio;
+    private final VentaServicio ventas;
 
-    public PagoControlador(PagoServicio servicio) {
+    public PagoControlador(PagoServicio servicio, VentaServicio ventas) {
         this.servicio = servicio;
+        this.ventas = ventas;
     }
 
+    // V-03 (corregida): solo se cobran ventas propias (o cualquiera si es ADMIN)
     @PostMapping("/procesar")
-    public Map<String, Object> procesar(@RequestBody Map<String, Object> datos) {
-        return servicio.procesar(datos);
+    public ResponseEntity<Map<String, Object>> procesar(@RequestBody Map<String, Object> datos) {
+        Long ventaId = Long.valueOf(String.valueOf(datos.get("ventaId")));
+        if (!ventas.puedeVer(ventaId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        return ResponseEntity.ok(servicio.procesar(datos));
     }
 
     // VULNERABILIDAD: devuelve PAN y CVV de todas las tarjetas
@@ -34,8 +44,11 @@ public class PagoControlador {
     }
 
     @GetMapping("/venta/{ventaId}")
-    public List<Pago> porVenta(@PathVariable Long ventaId) {
-        return servicio.porVenta(ventaId);
+    public ResponseEntity<List<Pago>> porVenta(@PathVariable Long ventaId) {
+        if (!ventas.puedeVer(ventaId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        return ResponseEntity.ok(servicio.porVenta(ventaId));
     }
 
     // VULNERABILIDAD: permite enumerar tarjetas por numero completo

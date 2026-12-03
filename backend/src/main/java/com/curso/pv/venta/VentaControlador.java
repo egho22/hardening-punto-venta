@@ -1,6 +1,7 @@
 package com.curso.pv.venta;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -88,15 +89,21 @@ public class VentaControlador {
         return servicio.porCliente(clienteId);
     }
 
-    // VULNERABILIDAD (BAC): no se comprueba que la venta pertenezca al usuario
+    // V-03 (corregida): un VENDEDOR solo consulta sus propias ventas
     @GetMapping("/{id}")
-    public Venta obtener(@PathVariable Long id) {
-        return servicio.obtener(id);
+    public ResponseEntity<Venta> obtener(@PathVariable Long id) {
+        if (!servicio.puedeVer(id)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        return ResponseEntity.ok(servicio.obtener(id));
     }
 
     @GetMapping("/{id}/items")
-    public List<VentaItem> items(@PathVariable Long id) {
-        return servicio.itemsDe(id);
+    public ResponseEntity<List<VentaItem>> items(@PathVariable Long id) {
+        if (!servicio.puedeVer(id)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        return ResponseEntity.ok(servicio.itemsDe(id));
     }
 
     // VULNERABILIDAD (BAC): cualquiera puede anular una venta
